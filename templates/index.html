@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Door to Gate</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Archivo:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f3ef,#16181b);--card:light-dark(#fff,#202327);--ink:light-dark(#121315,#eceae4);--mute:light-dark(#5d6066,#a3a6ad);--line:light-dark(#dcdad3,#33373d);--navy:#0f2a4a;--sky:#4da3ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif}
+.top{background:var(--navy);color:#fff;padding:clamp(24px,5vw,56px) max(5vw,16px)}
+.wrap{max-width:760px;margin:0 auto}
+.kick{color:var(--sky);font:700 15px Archivo,sans-serif;margin:0 0 10px}
+form.ask{display:flex;gap:8px;flex-wrap:wrap}
+form.ask input{flex:1 1 220px;font:800 28px Archivo,sans-serif;padding:10px 14px;border:3px solid var(--sky);border-radius:8px;background:#fff;color:#111;text-transform:uppercase;min-height:60px}
+button{font:800 18px Archivo,sans-serif;min-height:60px;padding:0 22px;border:0;border-radius:8px;background:var(--sky);color:var(--navy);cursor:pointer}
+.big{font:800 clamp(48px,10vw,96px)/1 Archivo,sans-serif;margin:24px 0 6px;white-space:nowrap}
+.big small{display:block;font-size:.3em;font-weight:600;margin-bottom:6px}
+.sub{margin:0;font-weight:700}
+.alert{background:#fff;color:var(--navy);border-left:6px solid #ff7a70;padding:10px 14px;border-radius:6px;font-weight:700;margin-top:12px}
+main{padding:24px max(5vw,16px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:18px}
+h2{font:800 19px Archivo,sans-serif;margin:0 0 12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+label{display:block;font-weight:700;font-size:14px;margin-bottom:4px}
+.card input,.card select{width:100%;font:16px "Atkinson Hyperlegible",sans-serif;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+table{width:100%;border-collapse:collapse}
+td{padding:8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{text-align:right;white-space:nowrap;font-weight:700}
+.src{font-size:13px;color:var(--mute)}
+.muted{color:var(--mute);font-size:14px}
+.verdict{font:800 26px Archivo,sans-serif;margin:8px 0}
+[hidden]{display:none!important}
+@media(max-width:560px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="kick">Door to gate</p>
+    <form class="ask" id="ask">
+      <input id="flight" placeholder="Flight no. e.g. B6 1234" autocomplete="off" aria-label="Flight number">
+      <button type="submit" id="go">Plan</button>
+    </form>
+    <div id="out" hidden>
+      <p class="big"><small>Leave by</small><span id="leave"></span></p>
+      <p class="sub" id="summary"></p>
+    </div>
+    <div class="alert" id="alert" hidden></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="card" id="steps" hidden>
+    <h2 id="flightLine"></h2>
+    <table><tbody id="rows"></tbody></table>
+  </div>
+
+  <div class="card" id="whatif" hidden>
+    <h2>What if I leave at…</h2>
+    <input type="time" id="leaveAt">
+    <p class="verdict" id="verdict"></p>
+    <p id="wiText" style="margin:0"></p>
+  </div>
+
+  <details class="card">
+    <summary><b>My settings</b> <span class="muted">— saved on this device</span></summary>
+    <div class="grid" style="margin-top:14px">
+      <div><label for="bags">Bags</label><select id="bags"><option value="0">Carry-on only</option><option value="1">Checking a bag</option></select></div>
+      <div><label for="lane">Security lane</label><select id="lane"><option value="standard">Standard</option><option value="precheck">TSA PreCheck</option><option value="clear">CLEAR + PreCheck</option></select></div>
+      <div><label for="lounge">Lounge / food time (min)</label><input id="lounge" type="number" min="0" step="5" value="30"></div>
+      <div><label for="mode">Getting there</label><select id="mode"><option value="drive">Dropped off / driving</option><option value="rideshare">Rideshare</option><option value="park">Drive &amp; park</option></select></div>
+      <div><label for="risk">How safe to play it</label><select id="risk"><option value="tight">Tight</option><option value="balanced" selected>Balanced</option><option value="relaxed">Relaxed</option></select></div>
+      <div><label for="home">Start address (if location is off)</label><input id="home" placeholder="Uses your location"></div>
+    </div>
+  </details>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const SETTINGS = ["bags", "lane", "lounge", "mode", "risk", "home", "flight"];
+try { const s = JSON.parse(localStorage.getItem("d2g") || "{}"); SETTINGS.forEach(k => { if (s[k] != null) $(k).value = s[k]; }); } catch (e) {}
+const save = () => { const s = {}; SETTINGS.forEach(k => s[k] = $(k).value); try { localStorage.setItem("d2g", JSON.stringify(s)); } catch (e) {} };
+
+const fmt = iso => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: tz });
+const dur = m => m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} m` : `${m} min`;
+let tz, coords = null;
+
+function getLocation() {
+  return new Promise(res => {
+    if (!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lon: p.coords.longitude }), () => res(null), { timeout: 8000 });
+  });
+}
+
+function showAlert(msg) { $("alert").textContent = msg; $("alert").hidden = !msg; }
+
+async function plan(leaveAt) {
+  save();
+  showAlert("");
+  $("go").textContent = "…";
+  if (!coords && !$("home").value) coords = await getLocation();
+  const body = {
+    flight: $("flight").value, bags: $("bags").value === "1", lane: $("lane").value,
+    lounge: +$("lounge").value || 0, mode: $("mode").value, risk: $("risk").value,
+    home: $("home").value || null, ...(coords && !$("home").value ? coords : {}),
+    leave_at: leaveAt || null,
+  };
+  try {
+    const r = await fetch("/api/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "Something went wrong");
+    render(d);
+  } catch (e) { showAlert(e.message); }
+  $("go").textContent = "Plan";
+}
+
+function render(d) {
+  const f = d.flight;
+  // show times in the airport's timezone (from the offset in the ISO string)
+  tz = undefined;
+  $("out").hidden = $("steps").hidden = $("whatif").hidden = false;
+  $("leave").textContent = fmt(d.leave_by);
+  $("summary").textContent = `${dur(d.door_to_gate_minutes)} door to gate · boarding ${fmt(d.boarding)} · ${$("lounge").value} min lounge`;
+  showAlert(d.warnings.join(" "));
+  const delay = f.delay_minutes > 0 ? ` — delayed ${f.delay_minutes} min` : "";
+  const where = [f.terminal && `Terminal ${f.terminal}`, f.gate && `Gate ${f.gate}`].filter(Boolean).join(", ");
+  $("flightLine").textContent = `${f.number} ${f.airline ? "· " + f.airline : ""} → ${f.destination} · departs ${fmt(f.departure)}${delay}${where ? " · " + where : ""}`;
+  $("rows").innerHTML = "";
+  d.timeline.forEach(s => {
+    const tr = document.createElement("tr");
+    const a = document.createElement("td");
+    a.textContent = s.step;
+    if (s.source) { const sp = document.createElement("div"); sp.className = "src"; sp.textContent = s.source; a.appendChild(sp); }
+    const b = document.createElement("td"); b.className = "n"; b.textContent = `${fmt(s.start)} · ${s.minutes} min`;
+    tr.append(a, b); $("rows").appendChild(tr);
+  });
+  if (d.security_live && d.security_live.minutes != null) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td class="src" colspan="2"></td>`;
+    tr.firstChild.textContent = `Right now at ${d.security_live.checkpoint}: ${d.security_live.minutes} min wait (live from Massport).`;
+    $("rows").appendChild(tr);
+  }
+  if (d.what_if) {
+    $("verdict").textContent = d.what_if.verdict;
+    $("wiText").textContent = `About ${dur(d.what_if.lounge_minutes)} for lounge/food (${dur(d.what_if.lounge_minutes_bad_day)} on a bad day). You'd reach the airport at ${fmt(d.what_if.arrive_airport)}.`;
+  } else {
+    const t = new Date(d.leave_by);
+    $("leaveAt").value = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+    $("verdict").textContent = ""; $("wiText").textContent = "Pick a time to see how much airport time you'd get.";
+  }
+}
+
+$("ask").addEventListener("submit", e => { e.preventDefault(); plan(); });
+$("leaveAt").addEventListener("change", () => plan($("leaveAt").value));
+}
+</script>
+</body>
+</html>
