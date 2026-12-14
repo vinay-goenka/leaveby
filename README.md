@@ -1,6 +1,10 @@
-# Door to Gate
+# LeaveBy
 
-Type a flight number. Get the time to leave home.
+**Leave too early and you're stuck at the airport. Leave too late and you're sprinting to the gate.**
+LeaveBy finds the sweet spot. Type a flight number, get the time to leave home.
+
+> [!IMPORTANT]
+> LeaveBy gives **estimates, not guarantees**. Live data covers flight status, traffic and Boston Logan security waits. Check-in lines and security waits at other airports come from estimates, not measured data. Always follow your airline's check-in and bag-drop cutoffs and any travel advisories, and allow extra time when it matters. Use at your own risk; the app isn't responsible for missed flights.
 
 The app looks up your flight (departure time, delays, terminal, gate), checks live traffic from where you are, reads live security waits at Boston Logan, and works backwards from boarding:
 
@@ -8,7 +12,7 @@ The app looks up your flight (departure time, delays, terminal, gate), checks li
 leave home → travel (live traffic) → curb → check-in (if bags) → security (live at BOS) → lounge → walk to gate → boarding
 ```
 
-You can also pick a leave time and see how much airport/lounge time you'd get.
+Set how much lounge time you want and LeaveBy tells you when to leave, or pick a leave time and it tells you how much lounge time you'll get.
 
 ## Setup (about 10 minutes)
 
@@ -39,9 +43,9 @@ Live security waits only count when you'd reach security within about 2.5 hours.
 
 ## Things to know
 
-- The Massport feed isn't an official public API. It's the endpoint their widget uses, with a public token from the page. If it breaks, open the Massport page, find the `embed.zensors.live` iframe URL, and copy the new `token=` into `ZENSORS_TOKEN` in `.env`. It's fine for a personal project, but ask Massport/Zensors before building anything public on it.
 - Boarding is assumed to start 40 min before departure (50 for international), and bag drop to close 45 or 60 min before.
 - "How safe to play it" adds padding: **Tight** = typical day, **Balanced** = slower day, **Relaxed** = most bad days.
+- Check-in and bag drop times are overestimated just in case of any technical delays.
 
 ## Files
 
@@ -51,8 +55,8 @@ Live security waits only count when you'd reach security within about 2.5 hours.
 - `templates/index.html`: the page
 - `test_app.py`: tests with the APIs mocked (`python -m pytest -q`)
 
-## Ideas for later
+## Ideas that can be implemented later
 
-- Deploy on Render or Railway so it works from your phone
+- Deploy on Vercel for public access
 - Push a notification 15 min before your leave-by time
 - Add more airports with public wait-time feeds
